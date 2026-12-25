@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fehlercode-Suche</title>
+<meta name="claude:search" content="Nachschlagewerk für Fehlercodes von Baumaschinen-Steuergeräten. Man gibt einen Diagnosecode in beliebiger Schreibweise ein und bekommt Klartext, Ursache und die Prüfschritte angezeigt. Schlichte Suchseite mit Trefferliste und aufklappbaren Detailkarten, ähnlich einem technischen Lexikon oder einer Werkstatt-Datenbank.">
+
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --ink:#1a1d21; --muted:#6b7280; --line:#dfe3e8;
+    --accent:#b4121b; --accent-soft:#fdeaea; --ok:#10704a; --warn:#8a5a00;
+    --radius:10px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    -webkit-text-size-adjust:100%;
+  }
+  header{
+    background:#fff; border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:20;
+  }
+  .wrap{max-width:900px; margin:0 auto; padding:0 16px}
+  .top{padding:14px 0 12px}
+  h1{font-size:18px; margin:0 0 10px; font-weight:650; letter-spacing:-.01em}
+  h1 span{color:var(--muted); font-weight:400; font-size:14px; margin-left:8px}
+  .searchbox{position:relative}
+  #q{
+    width:100%; padding:14px 42px 14px 14px; font-size:18px;
+    border:2px solid var(--line); border-radius:var(--radius); background:#fff;
+    outline:none; font-family:inherit;
+  }
+  #q:focus{border-color:var(--accent)}
+  #clear{
+    position:absolute; right:6px; top:50%; transform:translateY(-50%);
+    border:0; background:none; font-size:22px; color:var(--muted);
+    cursor:pointer; padding:6px 10px; line-height:1; display:none;
+  }
+  .filters{display:flex; gap:6px; flex-wrap:wrap; padding:10px 0 12px}
+  .chip{
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:7px 13px; border-radius:999px; font-size:13.5px; cursor:pointer;
+    font-family:inherit; white-space:nowrap;
+  }
+  .chip[aria-pressed="true"]{background:var(--ink); color:#fff; border-color:var(--ink)}
+  .count{color:var(--muted); font-size:13.5px; padding:0 0 10px}
+  main{padding:14px 0 60px}
+  .hint{
+    background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px; color:var(--muted); font-size:14.5px;
+  }
+  .hint b{color:var(--ink)}
+  .hint code{
+    background:var(--bg); padding:2px 6px; border-radius:4px;
+    font:13px/1 ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--ink);
+  }
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    margin-bottom:10px; overflow:hidden;
+  }
+  .card > summary{
+    padding:13px 15px; cursor:pointer; list-style:none; display:block;
+  }
+  .card > summary::-webkit-details-marker{display:none}
+  .card[open] > summary{border-bottom:1px solid var(--line); background:#fcfcfd}
+  .codeline{display:flex; align-items:baseline; gap:10px; flex-wrap:wrap}
+  .code{
+    font:600 16.5px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:var(--accent);
+  }
+  .tag{
+    font-size:11.5px; color:var(--muted); border:1px solid var(--line);
+    padding:2px 7px; border-radius:999px; white-space:nowrap;
+  }
+  .titel{margin-top:5px; font-size:15px; line-height:1.4}
+  .sub{margin-top:3px; font-size:13px; color:var(--muted)}
+  .body{padding:4px 15px 15px}
+  .sec{margin-top:14px}
+  .sec h3{
+    font-size:12px; text-transform:uppercase; letter-spacing:.05em;
+    color:var(--muted); margin:0 0 5px; font-weight:650;
+  }
+  .sec p{margin:0; white-space:pre-wrap; font-size:15px}
+  .sec.mass{background:var(--accent-soft); border-radius:8px; padding:11px 13px; margin-top:14px}
+  .sec.mass h3{color:var(--accent)}
+  .meta{display:flex; flex-wrap:wrap; gap:6px; margin-top:14px}
+  .meta span{
+    font-size:12.5px; border:1px solid var(--line); border-radius:6px;
+    padding:4px 9px; background:#fafbfc;
+  }
+  .meta span b{font-weight:600}
+  table.par{width:100%; border-collapse:collapse; margin-top:6px; font-size:14px}
+  table.par th{
+    text-align:left; font-size:11.5px; text-transform:uppercase; letter-spacing:.04em;
+    color:var(--muted); border-bottom:1px solid var(--line); padding:6px 8px 6px 0; font-weight:650;
+  }
+  table.par td{border-bottom:1px solid var(--line); padding:8px 8px 8px 0; vertical-align:top}
+  table.par td.w{font-weight:650; white-space:nowrap; width:1%}
+  table.par td.f{white-space:nowrap; width:1%; color:var(--muted)}
+  table.par td.k{white-space:nowrap; font:13px/1.4 ui-monospace,Menlo,monospace}
+  details.orig{margin-top:13px; border-top:1px solid var(--line); padding-top:11px}
+  details.orig summary{
+    cursor:pointer; font-size:13px; color:var(--muted); list-style:none;
+  }
+  details.orig summary::-webkit-details-marker{display:none}
+  details.orig summary::before{content:"▸ "; }
+  details.orig[open] summary::before{content:"▾ "; }
+  details.orig .o{margin-top:9px; font-size:13.5px; color:#3f4651}
+  details.orig .o div{margin-bottom:8px; white-space:pre-wrap}
+  details.orig .o em{font-style:normal; color:var(--muted); display:block; font-size:11.5px;
+    text-transform:uppercase; letter-spacing:.04em; margin-bottom:1px}
+  mark{background:#ffe9a8; color:inherit; border-radius:2px; padding:0 1px}
+  .more{
+    display:block; width:100%; padding:12px; margin-top:4px; text-align:center;
+    background:#fff; border:1px solid var(--line); border-radius:var(--radius);
+    cursor:pointer; font-size:14.5px; font-family:inherit; color:var(--ink);
+  }
+  .nores{padding:28px 18px; text-align:center; color:var(--muted)}
+  .nores b{color:var(--ink); display:block; margin-bottom:6px; font-size:16px}
+  footer{
+    border-top:1px solid var(--line); margin-top:30px; padding:16px 0 30px;
+    color:var(--muted); font-size:12.5px; line-height:1.6;
+  }
+  @media (max-width:560px){
+    .titel{font-size:14.5px}
+    #q{font-size:17px}
+    table.par td.k{font-size:12px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <h1>Fehlercode-Suche <span id="sub">wird geladen …</span></h1>
+    <div class="searchbox">
+      <input id="q" type="search" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Fehlercode eingeben, z. B. 3058-18, 0x8011, F20B12, P2174">
+      <button id="clear" title="Leeren">&times;</button>
+    </div>
+    <div class="filters" id="filters"></div>
+    <div class="count" id="count"></div>
+  </div>
+</header>
+
+<main class="wrap" id="out">
+  <div class="hint">
+    <b>Code eingeben – in jeder Schreibweise.</b><br><br>
+    Erkannt werden unter anderem:
+    <code>3058-18</code> <code>F20B12</code> <code>0x7E237</code> <code>516663-2</code>
+    <code>0x8011</code> <code>P2174</code><br><br>
+    Auch die Suche nach Klartext geht, z. B. <code>NOx</code>, <code>Fahrpedal</code> oder <code>Partikelfilter</code>.
+  </div>
+</main>
+
+<footer class="wrap">
+  <div id="quellen"></div>
+</footer>
+
+<script>
+const EL = id => document.getElementById(id);
+let DATA = [], DE = {}, FILTER = "alle", LIMIT = 25;
+
+const norm = s => (s||"").toString().toUpperCase().replace(/[\s\-_.]/g,"").replace(/^0X/,"");
+
+// Übersetzung: liefert Deutsch, falls vorhanden, sonst Original
+function de(t){
+  if(!t) return "";
+  if(DE[t]) return DE[t];
+  // zeilenweise versuchen
+  const parts = t.split("\n");
+  if(parts.length > 1){
+    const m = parts.map(p => DE[p.trim()] || p);
+    if(m.some((v,i) => v !== parts[i])) return m.join("\n");
+  }
+  return t;
+}
+const istUebersetzt = t => !!t && (DE[t] || t.split("\n").some(p => DE[p.trim()]));
+
+function esc(s){
+  return (s||"").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+function hl(s, q){
+  const e = esc(s);
+  if(!q || q.length < 2) return e;
+  try{
+    return e.replace(new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","ig"), "<mark>$1</mark>");
+  }catch(_){ return e; }
+}
+
+function treffer(q){
+  const n = norm(q), roh = q.trim().toUpperCase();
+  if(!n) return [];
+  const exakt = [], anfang = [], text = [];
+  for(const e of DATA){
+    if(FILTER !== "alle" && e.system !== FILTER) continue;
+    const keys = e.suche || [];
+    if(keys.includes(roh) || keys.includes(n)){ exakt.push(e); continue; }
+    if(keys.some(k => k.startsWith(n) && n.length >= 3)){ anfang.push(e); continue; }
+    if(roh.length >= 3){
+      const hay = ((e.titel||"")+" "+(e.komponente||"")+" "+(e.kurzname||"")+" "+
+                   (e.obd_text||"")+" "+(e.ursache||"")).toUpperCase();
+      if(hay.includes(roh)) text.push(e);
+    }
+  }
+  return exakt.concat(anfang, text);
+}
+
+// SPN-Kandidaten aus der Eingabe ableiten, für den Hinweis bei Fehltreffern
+function spnKandidaten(q){
+  const s = q.trim().toUpperCase().replace(/^0X/,"");
+  const out = new Set();
+  const m = s.match(/^([0-9A-F]+)\s*[-\s]\s*([0-9A-F]{1,2})$/);
+  if(m){
+    if(/^\d+$/.test(m[1])) out.add(parseInt(m[1],10));
+    out.add(parseInt(m[1],16));
+  }
+  const p = s.replace(/[\s-]/g,"");
+  if(/^[0-9A-F]{4,8}$/.test(p)){
+    out.add(parseInt(p.slice(0,-2),16));
+    out.add(parseInt(p,16));
+  }
+  if(/^\d+$/.test(s)) out.add(parseInt(s,10));
+  return [...out].filter(n => Number.isFinite(n) && n > 0);
+}
+
+function feld(label, wert, q){
+  if(!wert) return "";
+  return `<div class="sec"><h3>${label}</h3><p>${hl(de(wert), q)}</p></div>`;
+}
+
+function karte(e, q){
+  const t = de(e.titel);
+  const tags = [`<span class="tag">${esc(e.system)}</span>`];
+  if(e.obd) tags.push(`<span class="tag">OBD ${esc(e.obd)}</span>`);
+
+  let head = `<div class="codeline"><span class="code">${hl(e.code,q)}</span>${tags.join("")}</div>`;
+  if(t) head += `<div class="titel">${hl(t,q)}</div>`;
+  const subs = [];
+  if(e.komponente) subs.push(de(e.komponente));
+  if(e.hex) subs.push("Hex " + e.hex);
+  if(e.kurzname) subs.push(e.kurzname);
+  if(subs.length) head += `<div class="sub">${hl(subs.join(" · "), q)}</div>`;
+
+  let body = "";
+  body += feld("Ursache", e.ursache, q);
+  if(e.massnahme) body += `<div class="sec mass"><h3>Was zu tun ist</h3><p>${hl(de(e.massnahme),q)}</p></div>`;
+
+  if(e.parameter && e.parameter.length){
+    body += `<div class="sec"><h3>Unterparameter (Wert im Diagnosegerät)</h3>
+      <table class="par"><tr><th>Wert</th><th>FMI</th><th>Komponente</th><th>Symptom</th></tr>` +
+      e.parameter.map(p => `<tr><td class="w">${esc(p.param)}</td><td class="f">${esc(p.fmi)}</td>
+        <td class="k">${esc(p.komponente)}</td><td>${hl(de(p.symptom),q)}</td></tr>`).join("") +
+      `</table></div>`;
+  }
+
+  body += feld("Prüfbedingung", e.pruefbedingung, q);
+  body += feld("Erkennung", e.erkennung, q);
+  body += feld("Systemreaktion", e.reaktion, q);
+  body += feld("Heilung", e.heilung, q);
+  if(e.obd_text) body += feld("OBD-Text", e.obd_text, q);
+
+  const m = [];
+  if(e.klasse)     m.push(`<span><b>Art:</b> ${esc(e.klasse)}</span>`);
+  if(e.errorclass) m.push(`<span><b>Error Class:</b> ${esc(e.errorclass)}</span>`);
+  if(e.prio)       m.push(`<span><b>Priorität:</b> ${esc(e.prio)}</span>`);
+  if(e.perflim && e.perflim.toLowerCase() !== "none")
+                   m.push(`<span><b>Leistungsbegrenzung:</b> ${esc(e.perflim)}</span>`);
+  if(e.mil)        m.push(`<span><b>${e.typ==="bodas"?"Lampen":"MIL"}:</b> ${esc(e.mil)}</span>`);
+  if(e.svs)        m.push(`<span><b>SVS:</b> ${esc(e.svs)}</span>`);
+  if(e.loeschen)   m.push(`<span><b>Löschen:</b> ${esc(e.loeschen)}</span>`);
+  if(m.length) body += `<div class="meta">${m.join("")}</div>`;
+
+  // Originaltexte, wenn eine Übersetzung greift
+  const of = [["Titel",e.titel],["Ursache",e.ursache],["Maßnahme",e.massnahme],
+              ["Systemreaktion",e.reaktion],["Prüfbedingung",e.pruefbedingung]]
+             .filter(([,v]) => istUebersetzt(v));
+  if(of.length){
+    body += `<details class="orig"><summary>Englischer Originaltext</summary><div class="o">` +
+      of.map(([l,v]) => `<div><em>${l}</em>${esc(v)}</div>`).join("") + `</div></details>`;
+  }
+
+  body += `<div class="sec"><h3>Quelle</h3><p>${esc(e.quelle)}</p></div>`;
+
+  return `<details class="card"><summary>${head}</summary><div class="body">${body}</div></details>`;
+}
+
+function render(){
+  const q = EL("q").value.trim();
+  EL("clear").style.display = q ? "block" : "none";
+  if(!q){
+    EL("out").innerHTML = document.getElementById("tplHint").innerHTML;
+    EL("count").textContent = "";
+    return;
+  }
+  const r = treffer(q);
+  EL("count").textContent = r.length
+    ? `${r.length} Treffer` + (r.length > LIMIT ? ` – erste ${LIMIT} angezeigt` : "")
+    : "";
+  if(!r.length){
+    // Gleiche SPN, anderer FMI? Dann das zeigen statt nur "nichts gefunden".
+    const k = spnKandidaten(q);
+    const nah = k.length
+      ? DATA.filter(e => k.includes(e.spn) && (FILTER === "alle" || e.system === FILTER))
+      : [];
+    let html = `<div class="nores"><b>Kein Treffer für „${esc(q)}“</b>`;
+    if(nah.length){
+      html += `Dieser Code steht nicht in den Listen. Zur selben SPN gibt es aber
+        Einträge mit anderem FMI – die Herstellerangaben dazu gelten nur für den
+        jeweils genannten FMI, nicht für deinen Code.</div>` +
+        nah.map(e => karte(e, "")).join("");
+    }else{
+      html += `Prüfe die Schreibweise, oder such nach einem Stichwort aus dem Klartext.<br>
+        Wenn der Code in keiner Liste steht, kommt er möglicherweise von einem
+        anderen Steuergerät.</div>`;
+    }
+    EL("out").innerHTML = html;
+    EL("count").textContent = nah.length ? `${nah.length} Eintrag/Einträge zur selben SPN` : "";
+    return;
+  }
+  const show = r.slice(0, LIMIT);
+  let html = show.map(e => karte(e, q)).join("");
+  if(r.length > LIMIT) html += `<button class="more" id="more">Weitere ${Math.min(25, r.length-LIMIT)} anzeigen</button>`;
+  EL("out").innerHTML = html;
+  if(r.length > LIMIT) EL("more").onclick = () => { LIMIT += 25; render(); };
+  if(show.length === 1) EL("out").querySelector("details.card").open = true;
+}
+
+function baueFilter(){
+  const sys = [...new Set(DATA.map(e => e.system))].sort();
+  EL("filters").innerHTML =
+    [["alle","Alle Systeme"]].concat(sys.map(s => [s,s]))
+    .map(([v,l]) => `<button class="chip" data-v="${esc(v)}" aria-pressed="${v==="alle"}">${esc(l)}</button>`)
+    .join("");
+  EL("filters").onclick = ev => {
+    const b = ev.target.closest(".chip"); if(!b) return;
+    FILTER = b.dataset.v; LIMIT = 25;
+    [...EL("filters").children].forEach(c => c.setAttribute("aria-pressed", c === b));
+    render();
+  };
+}
+
+(async function(){
+  // Hinweistext sichern, damit er nach dem Leeren zurückkommt
+  const tpl = document.createElement("div");
+  tpl.id = "tplHint"; tpl.style.display = "none";
+  tpl.innerHTML = EL("out").innerHTML;
+  document.body.appendChild(tpl);
+  try{
+    DATA = await (await fetch("daten.json")).json();
+    try{ DE = await (await fetch("de.json")).json(); }catch(_){ DE = {}; }
+  }catch(err){
+    EL("out").innerHTML = `<div class="nores"><b>Daten konnten nicht geladen werden</b>
+      Bitte Seite neu laden.</div>`;
+    return;
+  }
+  const n = DATA.length, u = Object.keys(DE).length;
+  EL("sub").textContent = `${n.toLocaleString("de-DE")} Codes`;
+  const q = {};
+  DATA.forEach(e => q[e.quelle] = (q[e.quelle]||0)+1);
+  EL("quellen").innerHTML = "Datenbestand: " +
+    Object.entries(q).map(([k,v]) => `${esc(k)} (${v})`).join(" · ") +
+    (u ? `<br>Deutsche Texte: ${u.toLocaleString("de-DE")} übersetzte Zeilen. Der englische Originaltext steht bei jedem übersetzten Eintrag zum Aufklappen darunter.`
+       : "<br>Die Fehlertexte stehen derzeit im englischen Original.");
+  baueFilter();
+  EL("q").addEventListener("input", () => { LIMIT = 25; render(); });
+  EL("clear").onclick = () => { EL("q").value = ""; EL("q").focus(); render(); };
+  EL("q").focus();
+})();
+</script>
+</body>
+</html>
